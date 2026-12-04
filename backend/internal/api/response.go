@@ -469,7 +469,7 @@ func listResponsePlaybookActions(ctx context.Context, tenantID, playbookID strin
 // @Failure 401 {object} map[string]string
 // @Failure 403 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/playbooks [post]
+// @Router /response/playbooks [post]
 func CreateResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -534,7 +534,7 @@ func CreateResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 // @Param offset query int false "Pagination offset"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
-// @Router /api/v1/response/playbooks [get]
+// @Router /response/playbooks [get]
 func ListResponsePlaybooksHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -596,7 +596,7 @@ func ListResponsePlaybooksHandler(w http.ResponseWriter, r *http.Request) {
 // @Param playbook_id path string true "Playbook ID"
 // @Success 200 {object} ResponsePlaybook
 // @Failure 404 {object} map[string]string
-// @Router /api/v1/response/playbooks/{playbook_id} [get]
+// @Router /response/playbooks/{playbook_id} [get]
 func GetResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -643,7 +643,7 @@ func GetResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/playbooks/{playbook_id} [patch]
+// @Router /response/playbooks/{playbook_id} [patch]
 func UpdateResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -734,7 +734,7 @@ func UpdateResponsePlaybookHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/playbooks/{playbook_id}/actions [post]
+// @Router /response/playbooks/{playbook_id}/actions [post]
 func CreateResponsePlaybookActionHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -845,7 +845,7 @@ RETURNING `+responseActionColumns,
 // @Param playbook_id path string true "Playbook ID"
 // @Success 200 {object} map[string]interface{}
 // @Failure 404 {object} map[string]string
-// @Router /api/v1/response/playbooks/{playbook_id}/actions [get]
+// @Router /response/playbooks/{playbook_id}/actions [get]
 func ListResponsePlaybookActionsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -891,7 +891,7 @@ func ListResponsePlaybookActionsHandler(w http.ResponseWriter, r *http.Request) 
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/playbooks/{playbook_id}/actions/{response_action_id} [patch]
+// @Router /response/playbooks/{playbook_id}/actions/{response_action_id} [patch]
 func UpdateResponsePlaybookActionHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1008,7 +1008,7 @@ func UpdateResponsePlaybookActionHandler(w http.ResponseWriter, r *http.Request)
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/runs [post]
+// @Router /response/runs [post]
 func CreateResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1255,7 +1255,7 @@ tenant_id, approval_id, response_run_db_id, requested_by, status
 // @Param limit query int false "Maximum results (1-100)"
 // @Param offset query int false "Pagination offset"
 // @Success 200 {object} map[string]interface{}
-// @Router /api/v1/response/runs [get]
+// @Router /response/runs [get]
 func ListResponseRunsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1332,7 +1332,7 @@ func ListResponseRunsHandler(w http.ResponseWriter, r *http.Request) {
 // @Param response_run_id path string true "Response run ID"
 // @Success 200 {object} ResponseRun
 // @Failure 404 {object} map[string]string
-// @Router /api/v1/response/runs/{response_run_id} [get]
+// @Router /response/runs/{response_run_id} [get]
 func GetResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1367,7 +1367,7 @@ func GetResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 // @Param response_run_id path string true "Response run ID"
 // @Success 200 {object} map[string]interface{}
 // @Failure 404 {object} map[string]string
-// @Router /api/v1/response/runs/{response_run_id}/actions [get]
+// @Router /response/runs/{response_run_id}/actions [get]
 func ListResponseRunActionsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1430,7 +1430,7 @@ func ListResponseRunActionsHandler(w http.ResponseWriter, r *http.Request) {
 // @Param limit query int false "Maximum results (1-100)"
 // @Param offset query int false "Pagination offset"
 // @Success 200 {object} map[string]interface{}
-// @Router /api/v1/response/approvals [get]
+// @Router /response/approvals [get]
 func ListResponseApprovalsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1493,7 +1493,7 @@ func ListResponseApprovalsHandler(w http.ResponseWriter, r *http.Request) {
 // @Param approval_id path string true "Approval ID"
 // @Success 200 {object} ResponseApproval
 // @Failure 404 {object} map[string]string
-// @Router /api/v1/response/approvals/{approval_id} [get]
+// @Router /response/approvals/{approval_id} [get]
 func GetResponseApprovalHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1532,7 +1532,7 @@ func GetResponseApprovalHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/approvals/{approval_id}/approve [post]
+// @Router /response/approvals/{approval_id}/approve [post]
 func ApproveResponseApprovalHandler(w http.ResponseWriter, r *http.Request) {
 	decideResponseApproval(w, r, true)
 }
@@ -1549,7 +1549,7 @@ func ApproveResponseApprovalHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/approvals/{approval_id}/reject [post]
+// @Router /response/approvals/{approval_id}/reject [post]
 func RejectResponseApprovalHandler(w http.ResponseWriter, r *http.Request) {
 	decideResponseApproval(w, r, false)
 }
@@ -1706,7 +1706,7 @@ func decideResponseApproval(w http.ResponseWriter, r *http.Request, approve bool
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/runs/{response_run_id}/start [post]
+// @Router /response/runs/{response_run_id}/start [post]
 func StartResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1774,7 +1774,7 @@ func StartResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/runs/{response_run_id}/cancel [post]
+// @Router /response/runs/{response_run_id}/cancel [post]
 func CancelResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {
@@ -1880,7 +1880,7 @@ func CancelResponseRunHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
-// @Router /api/v1/response/runs/{response_run_id}/actions/{action_execution_id} [patch]
+// @Router /response/runs/{response_run_id}/actions/{action_execution_id} [patch]
 func UpdateResponseActionExecutionHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := responseIdentity(w, r)
 	if !ok {

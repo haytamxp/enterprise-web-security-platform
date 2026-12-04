@@ -174,7 +174,7 @@ func retestIdentity(w http.ResponseWriter, r *http.Request) (AuthIdentity, bool)
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/retests [post]
+// @Router /retests [post]
 func CreateRetestResultHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := retestIdentity(w, r)
 	if !ok {
@@ -341,7 +341,7 @@ RETURNING `+retestResultColumns,
 // @Failure 400 {object} map[string]string
 // @Failure 401 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/retests [get]
+// @Router /retests [get]
 func ListRetestResultsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := retestIdentity(w, r)
 	if !ok {
@@ -365,7 +365,7 @@ func ListRetestResultsHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 401 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/findings/{finding_id}/retests [get]
+// @Router /findings/{finding_id}/retests [get]
 func ListFindingRetestResultsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := retestIdentity(w, r)
 	if !ok {
@@ -511,7 +511,7 @@ OFFSET $` + strconv.Itoa(offsetPosition)
 // @Failure 401 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/retests/{retest_id} [get]
+// @Router /retests/{retest_id} [get]
 func GetRetestResultHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := retestIdentity(w, r)
 	if !ok {

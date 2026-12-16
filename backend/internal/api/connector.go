@@ -1,4 +1,4 @@
-package api
+﻿package api
 
 import (
 	"crypto/rand"
@@ -257,6 +257,7 @@ func connectorParsePage(r *http.Request) (int, int, bool) {
 // @Failure 401 {object} map[string]string
 // @Failure 403 {object} map[string]string
 // @Failure 409 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors [post]
 func CreateConnectorHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -342,6 +343,7 @@ RETURNING `+connectorSelectColumns,
 // @Param offset query int false "Pagination offset"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors [get]
 func ListConnectorsHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -414,6 +416,7 @@ func ListConnectorsHandler(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} ConnectorResponse
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors/{connector_id} [get]
 func GetConnectorHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -459,6 +462,7 @@ func GetConnectorHandler(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors/{connector_id} [patch]
 func UpdateConnectorHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -585,6 +589,7 @@ WHERE tenant_id=$1 AND connector_id=$2
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 409 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors/{connector_id}/rotate-secret [post]
 func RotateConnectorSecretHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -664,6 +669,7 @@ WHERE tenant_id=$1 AND connector_id=$2
 // @Success 200 {object} ConnectorResponse
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
+// @Security BearerAuth
 // @Router /connectors/{connector_id}/revoke [post]
 func RevokeConnectorHandler(w http.ResponseWriter, r *http.Request) {
 	identity, ok := connectorAdminIdentity(w, r)
@@ -698,3 +704,4 @@ func RevokeConnectorHandler(w http.ResponseWriter, r *http.Request) {
 
 	connectorWriteJSON(w, http.StatusOK, item)
 }
+

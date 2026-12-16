@@ -1,21 +1,46 @@
-import time
+﻿import time
+import hashlib
+
 
 class EventDeduplicator:
     def __init__(self, window_seconds=60):
         self.window_seconds = window_seconds
-        self.seen_events = {} 
+        self.seen_events = {}
+
+    def _get_event_key(self, event):
+        event_id = event.get("event_id")
+
+        if event_id:
+            return str(event_id)
+
+        fallback = "|".join(
+            str(event.get(field) or "")
+            for field in (
+                "asset_id",
+                "rule_id",
+                "signature",
+                "timestamp",
+                "src_ip",
+                "dest_ip",
+            )
+        )
+
+        return hashlib.sha256(fallback.encode("utf-8")).hexdigest()
 
     def is_duplicate(self, event):
-        # La clé est basée sur l'actif, la règle et la signature
-        key = f"{event['asset_id']}_{event['rule_id']}_{event['signature']}"
         now = time.time()
-        
-        # Nettoyer les vieux événements
-        self.seen_events = {k: v for k, v in self.seen_events.items() if now - v < self.window_seconds}
-        
+
+        # Supprimer les entrées dont la fenêtre est expirée.
+        self.seen_events = {
+            key: first_seen
+            for key, first_seen in self.seen_events.items()
+            if now - first_seen < self.window_seconds
+        }
+
+        key = self._get_event_key(event)
+
         if key in self.seen_events:
-            self.seen_events[key] = now # On prolonge la fenêtre
             return True
-        else:
-            self.seen_events[key] = now
-            return False
+
+        self.seen_events[key] = now
+        return False

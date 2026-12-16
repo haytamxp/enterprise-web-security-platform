@@ -17,11 +17,6 @@ const docTemplate = `{
     "paths": {
         "/assets": {
             "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
                 "description": "Returns paginated assets belonging to the authenticated tenant",
                 "produces": [
                     "application/json"
@@ -76,14 +71,14 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     }
-                }
-            },
-            "post": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "post": {
                 "description": "Registers an asset and its authorization scope in the administrator's tenant",
                 "consumes": [
                     "application/json"
@@ -137,16 +132,16 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            }
-        },
-        "/assets/{id}": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/assets/{id}": {
+            "get": {
                 "description": "Retrieves one asset by its public asset ID",
                 "produces": [
                     "application/json"
@@ -177,14 +172,14 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            },
-            "put": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "put": {
                 "description": "Updates an asset without changing its tenant or public asset ID",
                 "consumes": [
                     "application/json"
@@ -239,14 +234,14 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            },
-            "delete": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "delete": {
                 "description": "Deletes an asset from the authenticated tenant when it is not referenced by findings",
                 "produces": [
                     "application/json"
@@ -292,7 +287,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/auth/login": {
@@ -343,11 +343,6 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
                 "description": "Allows a tenant administrator to create an analyst account",
                 "consumes": [
                     "application/json"
@@ -407,7 +402,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/connectors": {
@@ -457,7 +457,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             },
             "post": {
                 "description": "Creates a tenant-scoped connector. The plaintext credential is returned only once.",
@@ -525,7 +530,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/connectors/{connector_id}": {
@@ -571,7 +581,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             },
             "patch": {
                 "consumes": [
@@ -636,7 +651,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/connectors/{connector_id}/revoke": {
@@ -683,7 +703,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/connectors/{connector_id}/rotate-secret": {
@@ -739,16 +764,16 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            }
-        },
-        "/events": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/events": {
+            "get": {
                 "description": "Returns paginated security events belonging to the authenticated user's tenant",
                 "produces": [
                     "application/json"
@@ -820,7 +845,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             },
             "post": {
                 "description": "Receives security events from an authenticated connector",
@@ -892,11 +922,6 @@ const docTemplate = `{
         },
         "/events/{event_id}": {
             "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
                 "description": "Returns an event by its public event ID, restricted to the authenticated user's tenant",
                 "produces": [
                     "application/json"
@@ -939,16 +964,16 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            }
-        },
-        "/findings": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/findings": {
+            "get": {
                 "produces": [
                     "application/json"
                 ],
@@ -1004,14 +1029,14 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            },
-            "post": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "post": {
                 "consumes": [
                     "application/json"
                 ],
@@ -1067,16 +1092,16 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            }
-        },
-        "/findings/{finding_id}": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/findings/{finding_id}": {
+            "get": {
                 "produces": [
                     "application/json"
                 ],
@@ -1118,14 +1143,14 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            },
-            "patch": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "patch": {
                 "consumes": [
                     "application/json"
                 ],
@@ -1188,7 +1213,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/findings/{finding_id}/retests": {
@@ -1277,11 +1307,6 @@ const docTemplate = `{
         },
         "/incidents": {
             "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
                 "description": "Returns paginated incidents belonging to the authenticated tenant",
                 "produces": [
                     "application/json"
@@ -1342,14 +1367,14 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            },
-            "post": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "post": {
                 "description": "Receives an incident and stores it in the authenticated tenant",
                 "consumes": [
                     "application/json"
@@ -1389,16 +1414,16 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            }
-        },
-        "/incidents/{id}": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/incidents/{id}": {
+            "get": {
                 "description": "Returns an incident by its public incident ID",
                 "produces": [
                     "application/json"
@@ -1435,16 +1460,16 @@ const docTemplate = `{
                             "type": "string"
                         }
                     }
-                }
-            }
-        },
-        "/remediation-tasks": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/remediation-tasks": {
+            "get": {
                 "description": "Lists remediation tasks belonging to the authenticated user's organization.",
                 "produces": [
                     "application/json"
@@ -1481,14 +1506,14 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     }
-                }
-            },
-            "post": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "post": {
                 "description": "Creates a remediation task linked to an existing finding.",
                 "consumes": [
                     "application/json"
@@ -1554,16 +1579,16 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            }
-        },
-        "/remediation-tasks/{remediation_id}": {
-            "get": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            }
+        },
+        "/remediation-tasks/{remediation_id}": {
+            "get": {
                 "produces": [
                     "application/json"
                 ],
@@ -1596,14 +1621,14 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
-            },
-            "patch": {
+                },
                 "security": [
                     {
                         "BearerAuth": []
                     }
-                ],
+                ]
+            },
+            "patch": {
                 "description": "Administrators can update all fields. Responders can update description and status on tasks assigned to them.",
                 "consumes": [
                     "application/json"
@@ -1667,7 +1692,12 @@ const docTemplate = `{
                             }
                         }
                     }
-                }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/response/approvals": {

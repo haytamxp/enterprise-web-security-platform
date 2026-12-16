@@ -4,6 +4,7 @@ import requests
 import urllib3
 from dotenv import load_dotenv
 from normalizer import normalize_wazuh_alert
+from wazuh_unsw_adapter import predict_wazuh_alert
 from deduplicator import EventDeduplicator
 from correlator import IncidentCorrelator
 from rag_engine import enrich_incident_with_rag
@@ -47,6 +48,23 @@ if __name__ == "__main__":
 
     for raw in raw_alerts:
         normalized_event = normalize_wazuh_alert(raw)
+
+        # Analyse compl?mentaire avec Random Forest V2
+        try:
+            rf_result = predict_wazuh_alert(raw)
+            rf_status = rf_result.get("prediction_status", "unknown")
+            if rf_status == "predicted":
+                print(
+                    f"[RANDOM FOREST V2] {rf_result.get('predicted_attack')} "
+                    f"(confiance: {rf_result.get('confidence')})"
+                )
+            elif rf_status == "insufficient_features":
+                missing = rf_result.get("missing_features", [])
+                print(f"[RANDOM FOREST V2] Donn?es insuffisantes ({len(missing)} caract?ristiques manquantes).")
+            else:
+                print(f"[RANDOM FOREST V2] Statut : {rf_status}")
+        except Exception as e:
+            print(f"[RANDOM FOREST V2] Analyse ignor?e : {e}")
         
         if not dedup.is_duplicate(normalized_event):
             incident = correlator.process_event(normalized_event)

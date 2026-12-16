@@ -70,6 +70,11 @@ def normalize_event_payload(event: Mapping[str, Any]) -> dict[str, Any]:
         str(payload.get("event_type", ""))
     )
 
+    # Le contrat P2 utilise timestamp ; l'API P3 attend occurred_at.
+    timestamp = payload.pop("timestamp", None)
+    if not payload.get("occurred_at") and timestamp is not None:
+        payload["occurred_at"] = timestamp
+
     return payload
 
 
@@ -110,7 +115,7 @@ class P3Client:
         self.session = requests.Session()
         self.session.headers.update(
             {
-                "X-Connector-Key": self.connector_key,
+                "Authorization": f"Connector {self.connector_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             }

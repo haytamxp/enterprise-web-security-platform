@@ -940,6 +940,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: List connectors
       tags:
       - Connectors
@@ -986,6 +988,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Create connector
       tags:
       - Connectors
@@ -1016,6 +1020,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Get connector
       tags:
       - Connectors
@@ -1059,6 +1065,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Update connector
       tags:
       - Connectors
@@ -1090,6 +1098,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Revoke connector
       tags:
       - Connectors
@@ -1128,6 +1138,8 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Rotate connector secret
       tags:
       - Connectors

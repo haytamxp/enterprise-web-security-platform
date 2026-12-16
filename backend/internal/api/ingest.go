@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/haytamxp/enterprise-web-security-platform/backend/internal/database"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // incidentResponse represents the public incident data returned by the API.
@@ -108,8 +110,17 @@ func scanIncident(row rowScanner) (incidentResponse, error) {
 // @Failure      400 {string} string "Invalid JSON or missing data"
 // @Router       /incidents [post]
 func CreateIncidentHandler(w http.ResponseWriter, r *http.Request) {
-	var tenantID string
+	writeError := func(status int, field, reason string) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"error":  "invalid field",
+			"field":  field,
+			"reason": reason,
+		})
+	}
 
+	var tenantID string
 	if identity, ok := AuthIdentityFromContext(r.Context()); ok {
 		tenantID = identity.TenantID
 	} else if connectorIdentity, ok := ConnectorIdentityFromContext(r.Context()); ok {
@@ -117,84 +128,227 @@ func CreateIncidentHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if tenantID == "" {
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		writeError(http.StatusUnauthorized, "authentication", "Authentication required")
 		return
 	}
 
 	var payload struct {
-		Title       string `json:"title"`
-		Severity    string `json:"severity"`
-		Description string `json:"description"`
+		IncidentID    string   `json:"incident_id"`
+		SchemaVersion string   `json:"schema_version"`
+		AssetID       string   `json:"asset_id"`
+		Timestamp     string   `json:"timestamp"`
+		Severity      string   `json:"severity"`
+		Confidence    *float64 `json:"confidence"`
+		Title         string   `json:"title"`
+		CorrelationID string   `json:"correlation_id"`
+		EventIDs      []string `json:"event_ids"`
+		Description   string   `json:"description"`
+		PlaybookRef   *string  `json:"playbook_ref"`
+		Status        string   `json:"status"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "Invalid JSON request", http.StatusBadRequest)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&payload); err != nil {
+		writeError(http.StatusBadRequest, "body", "Invalid JSON payload")
 		return
 	}
 
+	payload.IncidentID = strings.TrimSpace(payload.IncidentID)
+	payload.SchemaVersion = strings.TrimSpace(payload.SchemaVersion)
+	payload.AssetID = strings.TrimSpace(payload.AssetID)
+	payload.Timestamp = strings.TrimSpace(payload.Timestamp)
+	payload.Severity = strings.ToLower(strings.TrimSpace(payload.Severity))
 	payload.Title = strings.TrimSpace(payload.Title)
-	payload.Severity = strings.TrimSpace(payload.Severity)
+	payload.CorrelationID = strings.TrimSpace(payload.CorrelationID)
 	payload.Description = strings.TrimSpace(payload.Description)
+	payload.Status = strings.ToLower(strings.TrimSpace(payload.Status))
 
-	if payload.Title == "" || payload.Severity == "" || payload.Description == "" {
-		http.Error(w, "Title, severity and description are required", http.StatusBadRequest)
+	required := map[string]string{
+		"incident_id":    payload.IncidentID,
+		"schema_version": payload.SchemaVersion,
+		"asset_id":       payload.AssetID,
+		"timestamp":      payload.Timestamp,
+		"severity":       payload.Severity,
+		"title":          payload.Title,
+		"correlation_id": payload.CorrelationID,
+		"description":    payload.Description,
+	}
+	for field, value := range required {
+		if value == "" {
+			writeError(http.StatusBadRequest, field, "This field is required")
+			return
+		}
+	}
+
+	if payload.SchemaVersion != "1.0" {
+		writeError(http.StatusBadRequest, "schema_version", "Only schema version 1.0 is supported")
 		return
 	}
 
-	occurredAt := time.Now().UTC()
-	correlationID := fmt.Sprintf("corr-%d", occurredAt.UnixNano())
+	switch payload.Severity {
+	case "critical", "high", "medium", "low":
+	default:
+		writeError(http.StatusBadRequest, "severity", "Allowed values: critical, high, medium, low")
+		return
+	}
 
-	query := `
-		INSERT INTO incidents (
-			incident_id,
-			schema_version,
-			asset_id,
-			occurred_at,
-			severity,
-			confidence,
-			title,
-			correlation_id,
-			description,
-			tenant_id
-		)
-		VALUES (
-			gen_random_uuid()::text,
-			'1.0',
-			'asset-default',
-			$1,
-			$2,
-			0.85,
-			$3,
-			$4,
-			$5,
-			$6
-		)
-		RETURNING incident_id
-	`
+	if payload.Confidence == nil || *payload.Confidence < 0 || *payload.Confidence > 1 {
+		writeError(http.StatusBadRequest, "confidence", "Must be between 0 and 1")
+		return
+	}
 
-	var incidentID string
+	if payload.Status != "open" {
+		writeError(http.StatusBadRequest, "status", "New incidents must have status open")
+		return
+	}
 
-	err := database.DB.QueryRow(
-		query,
+	occurredAt, err := time.Parse(time.RFC3339Nano, payload.Timestamp)
+	if err != nil {
+		writeError(http.StatusBadRequest, "timestamp", "Must be a valid ISO 8601 timestamp")
+		return
+	}
+	_, offset := occurredAt.Zone()
+	if offset != 0 {
+		writeError(http.StatusBadRequest, "timestamp", "Timestamp must use UTC")
+		return
+	}
+	occurredAt = occurredAt.UTC()
+
+	if len(payload.EventIDs) == 0 {
+		writeError(http.StatusBadRequest, "event_ids", "At least one event ID is required")
+		return
+	}
+
+	seen := make(map[string]bool, len(payload.EventIDs))
+	for i, eventID := range payload.EventIDs {
+		eventID = strings.TrimSpace(eventID)
+		if eventID == "" {
+			writeError(http.StatusBadRequest, "event_ids", "Event IDs cannot be empty")
+			return
+		}
+		if seen[eventID] {
+			writeError(http.StatusBadRequest, "event_ids", "Duplicate event IDs are not allowed")
+			return
+		}
+		seen[eventID] = true
+		payload.EventIDs[i] = eventID
+	}
+
+	if payload.PlaybookRef != nil {
+		value := strings.TrimSpace(*payload.PlaybookRef)
+		if value == "" {
+			payload.PlaybookRef = nil
+		} else {
+			payload.PlaybookRef = &value
+		}
+	}
+
+	tx, err := database.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		writeError(http.StatusInternalServerError, "database", "Could not start transaction")
+		return
+	}
+	defer tx.Rollback()
+
+	var exists bool
+	err = tx.QueryRowContext(
+		r.Context(),
+		`SELECT EXISTS (
+            SELECT 1 FROM incidents
+            WHERE incident_id = $1 AND tenant_id = $2
+        )`,
+		payload.IncidentID,
+		tenantID,
+	).Scan(&exists)
+	if err != nil {
+		writeError(http.StatusInternalServerError, "database", "Could not check incident identifier")
+		return
+	}
+	if exists {
+		writeError(http.StatusConflict, "incident_id", "Incident ID already exists")
+		return
+	}
+
+	eventDBIDs := make([]int64, 0, len(payload.EventIDs))
+	for _, eventID := range payload.EventIDs {
+		var internalID int64
+		err := tx.QueryRowContext(
+			r.Context(),
+			`SELECT id FROM events WHERE event_id = $1 AND tenant_id = $2`,
+			eventID,
+			tenantID,
+		).Scan(&internalID)
+
+		if err == sql.ErrNoRows {
+			writeError(http.StatusUnprocessableEntity, "event_ids", "One or more referenced events were not found in this tenant")
+			return
+		}
+		if err != nil {
+			writeError(http.StatusInternalServerError, "database", "Could not verify referenced events")
+			return
+		}
+		eventDBIDs = append(eventDBIDs, internalID)
+	}
+
+	var incidentDBID int64
+	err = tx.QueryRowContext(
+		r.Context(),
+		`INSERT INTO incidents (
+            incident_id, schema_version, asset_id, occurred_at,
+            severity, confidence, title, correlation_id,
+            description, playbook_ref, status, tenant_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING id`,
+		payload.IncidentID,
+		payload.SchemaVersion,
+		payload.AssetID,
 		occurredAt,
 		payload.Severity,
+		*payload.Confidence,
 		payload.Title,
-		correlationID,
+		payload.CorrelationID,
 		payload.Description,
+		payload.PlaybookRef,
+		payload.Status,
 		tenantID,
-	).Scan(&incidentID)
+	).Scan(&incidentDBID)
 
 	if err != nil {
-		http.Error(w, "Could not store incident", http.StatusInternalServerError)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			writeError(http.StatusConflict, "incident_id", "Incident ID already exists")
+			return
+		}
+		writeError(http.StatusInternalServerError, "database", "Could not store incident")
+		return
+	}
+
+	for _, eventDBID := range eventDBIDs {
+		_, err = tx.ExecContext(
+			r.Context(),
+			`INSERT INTO incident_events (tenant_id, incident_id, event_id)
+             VALUES ($1, $2, $3)`,
+			tenantID,
+			incidentDBID,
+			eventDBID,
+		)
+		if err != nil {
+			writeError(http.StatusInternalServerError, "database", "Could not link incident to events")
+			return
+		}
+	}
+
+	if err = tx.Commit(); err != nil {
+		writeError(http.StatusInternalServerError, "database", "Could not commit incident transaction")
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-
-	json.NewEncoder(w).Encode(map[string]string{
-		"status":      "success",
-		"incident_id": incidentID,
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"incident_id": payload.IncidentID,
+		"stored":      true,
 	})
 }
 

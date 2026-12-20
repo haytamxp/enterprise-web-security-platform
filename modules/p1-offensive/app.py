@@ -2,14 +2,14 @@
 #!/usr/bin/env python3
 """
 Dashboard web — module P1 Offensive Security.
-
-La validation des cibles passe par Target Gate.
-Le Scope Manager reste responsable de la validation de la whitelist.
-
-Les simulations restent simulées et indépendantes.
+Intégration du Bridge ARTEX avec les contrôles P1.
 """
 
 from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
 
@@ -21,7 +21,6 @@ from core import (
 )
 
 from target_gate import validate_target
-
 from simulation import SCENARIOS
 
 from simulation_live import (
@@ -31,10 +30,110 @@ from simulation_live import (
     SimulationDejaEnCours,
 )
 
+from artex_bridge_integration import P1ArtexIntegration
+from artex_bridge_server import create_server
+
 
 app = Flask(__name__)
-
 gestionnaire = GestionnaireSimulation()
+
+integration = None
+bridge_server = None
+bridge_thread = None
+integration_lock = threading.RLock()
+
+
+def integration_active() -> bool:
+    return os.getenv("P1_ARTEX_BRIDGE_ENABLED", "0") == "1"
+
+
+def get_integration(whitelist=None):
+    """Initialisation unique et différée de l'intégration P1/ARTEX."""
+
+    global integration
+
+    with integration_lock:
+        if integration is not None:
+            return integration
+
+        if whitelist is None:
+            whitelist = charger_whitelist()
+
+        if not os.getenv("P1_ARTEX_BRIDGE_TOKEN"):
+            raise RuntimeError(
+                "P1_ARTEX_BRIDGE_TOKEN n'est pas configuré."
+            )
+
+        baseline_path = (
+            Path(__file__).resolve().parent
+            / "data"
+            / "baseline.json"
+        )
+
+        integration = P1ArtexIntegration(
+            whitelist=whitelist,
+            baseline_path=str(baseline_path),
+        )
+
+        return integration
+
+
+def start_bridge_server():
+    """Démarre et vérifie le serveur Bridge P1/ARTEX."""
+
+    global bridge_server, bridge_thread
+
+    if not integration_active():
+        app.logger.warning("P1 ARTEX Bridge désactivé.")
+        return
+
+    if bridge_thread is not None and bridge_thread.is_alive():
+        app.logger.info("P1 ARTEX Bridge déjà actif.")
+        return
+
+    try:
+        current_integration = get_integration()
+        docker_mode = (
+            os.getenv("P1_ARTEX_BRIDGE_DOCKER", "0") == "1"
+        )
+
+        bridge_server = create_server(
+            current_integration.bridge,
+            host="0.0.0.0" if docker_mode else "127.0.0.1",
+            port=8765,
+            allow_docker=docker_mode,
+        )
+
+        bridge_thread = threading.Thread(
+            target=bridge_server.serve_forever,
+            name="P1-Artex-Bridge",
+            daemon=True,
+        )
+
+        bridge_thread.start()
+        bridge_thread.join(timeout=0.5)
+
+        if not bridge_thread.is_alive():
+            raise RuntimeError(
+                "Le thread du Bridge ARTEX s'est arrêté."
+            )
+
+        app.logger.info(
+            "P1 ARTEX Bridge actif sur %s:%s",
+            *bridge_server.server_address,
+        )
+
+    except Exception:
+        app.logger.exception(
+            "Échec du démarrage du Bridge P1/ARTEX."
+        )
+
+        if bridge_server is not None:
+            bridge_server.server_close()
+            bridge_server = None
+
+        bridge_thread = None
+        raise
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -45,8 +144,9 @@ def index():
     if request.method == "POST":
 
         url = request.form.get("url", "").strip()
-
         confirme = request.form.get("autorisation") == "on"
+
+        session_id = None
 
         try:
             whitelist = charger_whitelist()
@@ -54,20 +154,44 @@ def index():
             autorise, raison = validate_target(
                 url=url,
                 user_confirmed=confirme,
-                whitelist=whitelist
+                whitelist=whitelist,
             )
 
+            # Une session ARTEX est créée uniquement après
+            # validation de la cible et confirmation humaine.
+            if autorise and integration_active():
+
+                current_integration = get_integration(whitelist)
+
+                session_id = (
+                    current_integration.sessions.issue_session(
+                        target=url,
+                        human_confirmed=True,
+                    )
+                )
+
+                raison += (
+                    " Session ARTEX créée. "
+                    "Elle est temporaire et à usage unique."
+                )
+
         except Exception:
+            app.logger.exception(
+                "Erreur pendant la validation P1/ARTEX."
+            )
+
             autorise = False
+            session_id = None
             raison = (
-                "REFUSÉ : erreur interne pendant "
-                "le chargement ou la validation de la whitelist."
+                "REFUSÉ : erreur pendant l'initialisation "
+                "ou la validation de l'intégration P1/ARTEX."
             )
 
         resultat = {
             "autorise": autorise,
             "raison": raison,
             "url": url,
+            "session_id": session_id,
         }
 
         journaliser(
@@ -75,12 +199,12 @@ def index():
             confirme,
             autorise,
             raison,
-            source="web"
+            source="web",
         )
 
     return render_template(
         "index.html",
-        resultat=resultat
+        resultat=resultat,
     )
 
 
@@ -91,7 +215,7 @@ def scan_results():
 
     return render_template(
         "scan_results.html",
-        resultats=resultats
+        resultats=resultats,
     )
 
 
@@ -102,7 +226,7 @@ def hypotheses():
 
     return render_template(
         "hypotheses.html",
-        hypotheses=liste
+        hypotheses=liste,
     )
 
 
@@ -116,7 +240,7 @@ def sante():
     scenarios = [
         {
             "nom": nom,
-            "description": desc
+            "description": desc,
         }
         for nom, (desc, _) in sorted(SCENARIOS.items())
     ]
@@ -124,7 +248,7 @@ def sante():
     return render_template(
         "sante.html",
         scenarios=scenarios,
-        nb_requetes_max=NB_REQUETES_MAX
+        nb_requetes_max=NB_REQUETES_MAX,
     )
 
 
@@ -152,7 +276,7 @@ def sante_lancer():
     try:
         gestionnaire.demarrer(
             scenario,
-            nb_requetes
+            nb_requetes,
         )
 
     except SimulationDejaEnCours as e:
@@ -177,7 +301,11 @@ def sante_arreter():
 
 if __name__ == "__main__":
 
+    if integration_active():
+        start_bridge_server()
+
     app.run(
-        debug=True,
-        port=5000
+        host="127.0.0.1",
+        debug=False,
+        port=5000,
     )

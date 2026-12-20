@@ -6,6 +6,9 @@ Boucle de scan contrôlée par le Circuit Breaker.
 NORMAL   : rythme normal.
 DEGRADE  : délai multiplié par deux.
 CRITIQUE : arrêt du scan normal et passage en mode sondes.
+
+Les refus réseau et les erreurs inattendues entraînent
+un abandon immédiat du scan (fail-closed).
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from circuit_breaker import (
     Etat,
     ResultatRequete,
 )
+from network_client import OperationReseauRefusee
 
 
 DELAI_BASE_S = 3.0
@@ -60,6 +64,7 @@ def executer_scan(
     attendre_reellement: bool = False,
 ) -> ResumeScan:
 
+    # Validation des paramètres
     if (
         isinstance(nb_requetes, bool)
         or not isinstance(nb_requetes, int)
@@ -75,7 +80,11 @@ def executer_scan(
         raise ValueError("max_sondes doit être un entier positif")
 
     if (
-        not math.isfinite(delai_base_s)
+        isinstance(delai_base_s, bool)
+        or isinstance(delai_sonde_s, bool)
+        or not isinstance(delai_base_s, (int, float))
+        or not isinstance(delai_sonde_s, (int, float))
+        or not math.isfinite(delai_base_s)
         or not math.isfinite(delai_sonde_s)
         or delai_base_s < 0
         or delai_sonde_s < 0
@@ -112,6 +121,61 @@ def executer_scan(
         if attendre_reellement and delai > 0:
             time.sleep(delai)
 
+    def envoyer_securise(
+        est_sonde: bool,
+    ) -> ResultatRequete | None:
+        """
+        Exécute une requête et transforme les refus ou erreurs
+        en événements d'abandon.
+
+        Retourne None si l'opération doit interrompre le scan.
+        """
+
+        try:
+            resultat = envoyer(est_sonde)
+
+        except OperationReseauRefusee:
+            resume.abandonne = True
+            resume.raison_arret = (
+                "Opération réseau refusée : "
+                "scan abandonné (fail-closed)."
+            )
+
+            noter(
+                "refus",
+                None,
+                breaker.etat(),
+                resume.raison_arret,
+                0.0,
+            )
+
+            return None
+
+        except Exception as erreur:
+            resume.abandonne = True
+            resume.raison_arret = (
+                f"Erreur {type(erreur).__name__} pendant le scan : "
+                "scan abandonné (fail-closed)."
+            )
+
+            noter(
+                "erreur",
+                None,
+                breaker.etat(),
+                resume.raison_arret,
+                0.0,
+            )
+
+            return None
+
+        if not isinstance(resultat, ResultatRequete):
+            raise TypeError(
+                "La fonction envoyer doit retourner ResultatRequete"
+            )
+
+        return resultat
+
+    # Boucle principale des requêtes normales
     for i in range(1, nb_requetes + 1):
 
         derniere = i == nb_requetes
@@ -123,6 +187,7 @@ def executer_scan(
             resume.raison_arret = (
                 "Requête normale bloquée : état critique."
             )
+
             noter(
                 "abandon",
                 None,
@@ -130,14 +195,13 @@ def executer_scan(
                 resume.raison_arret,
                 0.0,
             )
+
             return resume
 
-        resultat = envoyer(False)
+        resultat = envoyer_securise(False)
 
-        if not isinstance(resultat, ResultatRequete):
-            raise TypeError(
-                "La fonction envoyer doit retourner ResultatRequete"
-            )
+        if resultat is None:
+            return resume
 
         etat = breaker.enregistrer_resultat(resultat)
         resume.requetes_envoyees += 1
@@ -162,6 +226,7 @@ def executer_scan(
         if etat != Etat.CRITIQUE or derniere:
             continue
 
+        # Mode sondes après passage en état critique
         sondes_crise = 0
 
         while breaker.etat() == Etat.CRITIQUE:
@@ -169,9 +234,10 @@ def executer_scan(
             if sondes_crise >= max_sondes:
                 resume.abandonne = True
                 resume.raison_arret = (
-                f"Cible toujours critique après "
-                f"{max_sondes} sondes : scan abandonné (fail-closed)."
-            )
+                    f"Cible toujours critique après "
+                    f"{max_sondes} sondes : "
+                    "scan abandonné (fail-closed)."
+                )
 
                 noter(
                     "abandon",
@@ -180,16 +246,15 @@ def executer_scan(
                     resume.raison_arret,
                     0.0,
                 )
+
                 return resume
 
             sondes_crise += 1
 
-            resultat = envoyer(True)
+            resultat = envoyer_securise(True)
 
-            if not isinstance(resultat, ResultatRequete):
-                raise TypeError(
-                    "La fonction envoyer doit retourner ResultatRequete"
-                )
+            if resultat is None:
+                return resume
 
             etat = breaker.enregistrer_resultat(resultat)
             resume.sondes_envoyees += 1

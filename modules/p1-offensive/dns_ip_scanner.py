@@ -13,6 +13,7 @@ Responsabilités :
 - Récupérer CNAME, NS, MX et TXT.
 - Détecter les nameservers Cloudflare.
 - Enregistrer les résultats en JSON.
+- Utiliser la configuration centralisée des timeouts.
 
 Aucune connexion directe aux IP découvertes.
 Aucun scan de ports.
@@ -21,6 +22,7 @@ Aucun scan de ports.
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +31,7 @@ import dns.exception
 
 from core import charger_whitelist
 from target_gate import validate_target
+from timeout_config import TimeoutConfig, DEFAULT_TIMEOUTS
 
 
 RESULT_FILE = (
@@ -41,15 +44,73 @@ DNS_RECORD_TYPES = ["A", "AAAA", "CNAME", "NS", "MX", "TXT"]
 
 
 class DNSIPScanner:
+    """Scanner DNS passif utilisant les garde-fous P1."""
 
-    def __init__(self, timeout: float = 3.0, lifetime: float = 5.0):
-        self.timeout = timeout
-        self.lifetime = lifetime
+    def __init__(
+        self,
+        timeout: float | None = None,
+        lifetime: float | None = None,
+        timeouts: TimeoutConfig | None = None,
+    ):
+        """
+        Initialise le résolveur DNS.
 
+        Args:
+            timeout:
+                Timeout d'une requête DNS individuelle.
+                Permet de conserver la compatibilité avec les anciens appels.
+
+            lifetime:
+                Durée maximale d'une résolution DNS.
+
+            timeouts:
+                Configuration centralisée des timeouts P1.
+        """
+
+        configuration = timeouts or DEFAULT_TIMEOUTS
+
+        if not isinstance(configuration, TimeoutConfig):
+            raise TypeError(
+                "timeouts doit être une instance de TimeoutConfig"
+            )
+
+        # Compatibilité avec les anciens paramètres.
+        timeout_effectif = (
+            configuration.dns_query
+            if timeout is None
+            else timeout
+        )
+
+        lifetime_effectif = (
+            configuration.dns_lifetime
+            if lifetime is None
+            else lifetime
+        )
+
+        # Validation des valeurs.
+        for nom, valeur in (
+            ("timeout", timeout_effectif),
+            ("lifetime", lifetime_effectif),
+        ):
+            if (
+                isinstance(valeur, bool)
+                or not isinstance(valeur, (int, float))
+                or not math.isfinite(valeur)
+                or valeur <= 0
+            ):
+                raise ValueError(
+                    f"{nom} doit être un nombre fini strictement positif."
+                )
+
+        self.timeout = float(timeout_effectif)
+        self.lifetime = float(lifetime_effectif)
+
+        # Initialisation du résolveur avec les valeurs centralisées.
         self.resolver = dns.resolver.Resolver()
-        self.resolver.timeout = timeout
-        self.resolver.lifetime = lifetime
+        self.resolver.timeout = self.timeout
+        self.resolver.lifetime = self.lifetime
 
+        # Chargement du périmètre autorisé.
         self.whitelist = charger_whitelist()
 
     def verifier_scope(
@@ -77,6 +138,11 @@ class DNSIPScanner:
         domain: str,
         record_type: str
     ) -> dict:
+        """
+        Résout un type d'enregistrement DNS.
+
+        Les délais utilisés sont ceux configurés dans le résolveur.
+        """
 
         resultat = {
             "type": record_type,
@@ -112,9 +178,9 @@ class DNSIPScanner:
             resultat["status"] = "timeout"
             resultat["error"] = "Délai DNS dépassé"
 
-        except dns.exception.DNSException as e:
+        except dns.exception.DNSException as erreur:
             resultat["status"] = "error"
-            resultat["error"] = str(e)
+            resultat["error"] = str(erreur)
 
         return resultat
 
@@ -123,6 +189,9 @@ class DNSIPScanner:
         domain: str,
         user_confirmed: bool = False
     ) -> dict:
+        """
+        Analyse les enregistrements DNS d'un domaine autorisé.
+        """
 
         print("\n" + "=" * 60)
         print(f"Reconnaissance DNS/IP : {domain}")
@@ -148,6 +217,7 @@ class DNSIPScanner:
 
         resultats = []
 
+        # Résolution des différents types DNS.
         for record_type in DNS_RECORD_TYPES:
 
             print(f"\n--- {record_type} ---")
@@ -169,6 +239,7 @@ class DNSIPScanner:
             else:
                 print("  Aucun enregistrement")
 
+        # Extraction des adresses IP.
         ips = {
             "ipv4": [],
             "ipv6": [],
@@ -181,6 +252,7 @@ class DNSIPScanner:
             elif resultat["type"] == "AAAA":
                 ips["ipv6"] = resultat["records"]
 
+        # Extraction des nameservers.
         ns_records = next(
             (
                 resultat["records"]
@@ -190,11 +262,13 @@ class DNSIPScanner:
             []
         )
 
+        # Détection Cloudflare.
         cloudflare_detecte = any(
             "cloudflare.com" in ns.lower()
             for ns in ns_records
         )
 
+        # Construction du résultat.
         donnees = {
             "domain": domain,
             "authorized": True,
@@ -211,6 +285,9 @@ class DNSIPScanner:
         return donnees
 
     def sauvegarder(self, donnees: dict) -> None:
+        """
+        Enregistre les résultats uniquement si la cible est autorisée.
+        """
 
         if donnees.get("authorized") is not True:
             raise PermissionError(

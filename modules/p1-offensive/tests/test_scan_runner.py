@@ -6,7 +6,7 @@ import pytest
 from circuit_breaker import Etat
 from network_client import OperationReseauRefusee
 from scan_runner import lancer_scan
-
+from unittest.mock import ANY, MagicMock, patch
 
 URL_AUTORISEE = "https://orchidisland.immo/"
 URL_REFUSEE = "https://example.com/"
@@ -271,3 +271,37 @@ def test_parametres_scan_invalides():
 
     assert resultat.success is False
     assert "Échec du scan" in resultat.message
+
+def test_transmission_rate_limiter_au_client():
+    from rate_limiter import RateLimiter
+
+    whitelist, decision, breaker, client, resume = preparer_composants()
+    baseline = MagicMock()
+    limiter = RateLimiter()
+
+    with patch(
+        "scan_runner.charger_whitelist",
+        return_value=whitelist,
+    ), patch("scan_runner.TargetGate") as gate, patch(
+        "scan_runner.charger_baseline",
+        return_value=baseline,
+    ), patch(
+        "scan_runner.CircuitBreaker.depuis_baseline",
+        return_value=breaker,
+    ), patch(
+        "scan_runner.NetworkClient",
+        return_value=client,
+    ) as mock_client, patch(
+        "scan_runner.executer_scan",
+        return_value=resume,
+    ):
+        gate.return_value.validate.return_value = decision
+
+        resultat = lancer_scan(
+            URL_AUTORISEE,
+            True,
+            rate_limiter=limiter,
+        )
+
+    assert resultat.success is True
+    assert mock_client.call_args.kwargs["rate_limiter"] is limiter
